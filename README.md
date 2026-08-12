@@ -4,7 +4,7 @@
 [![Glyphs 3.5 and 4](https://img.shields.io/badge/Glyphs-3.5%20and%204-7c4dff)](https://glyphsapp.com/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-GlyphsIconGrid is a no-dialog reporter plug-in that draws an icon construction system behind the active glyph in Glyphs 3 and Glyphs 4. It adds a font-aligned square grid, circular guides, radial spokes, and common icon keylines without changing outlines, snapping, exports, or saving the document.
+GlyphsIconGrid is a reporter plug-in that draws an icon construction system behind the active glyph in Glyphs 3 and Glyphs 4. It adds a font-aligned square grid, circular guides, radial spokes, and common icon keylines. Its right-click **Icon Grid** menu can capture a fixed horizontal center for each layer from selected paths, all layer content, or the advance width—without moving outlines, changing snapping or exports, or saving the document.
 
 Visit the [GlyphsIconGrid website](https://thierryc.github.io/GlyphsIconGrid/) for the visual setup guide.
 
@@ -13,10 +13,12 @@ Visit the [GlyphsIconGrid website](https://thierryc.github.io/GlyphsIconGrid/) f
 ## Features
 
 - A 24 × 24 one-em square construction canvas by default.
-- Horizontal positioning on the configured origin, with optional fixed
-  per-layer coordinates captured from selected paths, all layer content, or
-  the current advance center. Vertical placement remains master-native Mid
-  Height centering, with baseline-to-cap-height midpoint fallback.
+- A right-click **Icon Grid** submenu for optional fixed per-layer horizontal
+  coordinates captured from selected paths, all layer content, or the current
+  advance center, plus a reset command. Each coordinate is a snapshot and does
+  not follow later artwork or width changes. Vertical placement remains
+  master-native Mid Height centering, with baseline-to-cap-height midpoint
+  fallback.
 - An expanded background grid that reaches four stem-sized cells beyond the icon square in every direction.
 - A cell-centered `odd` grid by default, with an optional line-centered `even` mode.
 - Metric-fitted live area, up to two stem-spaced inner circles, radial spokes, and Material-derived circle, square, portrait, and landscape keylines.
