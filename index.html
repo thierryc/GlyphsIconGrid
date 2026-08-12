@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A weight-aware icon construction grid for Glyphs 3 and Glyphs 4.">
+  <meta name="description" content="A weight-aware icon construction grid for Glyphs 3 and 4, with a right-click menu for fixed per-layer horizontal positioning.">
   <meta name="theme-color" content="#ffffff">
   <meta property="og:title" content="GlyphsIconGrid">
-  <meta property="og:description" content="Weight-aware square grids, circular guides, spokes, and keylines in Glyphs.">
+  <meta property="og:description" content="Weight-aware grids, circles, spokes, and keylines—with right-click fixed horizontal positioning for each glyph layer.">
   <meta property="og:image" content="https://thierryc.github.io/GlyphsIconGrid/assets/images/icon-grid-overview.png">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://thierryc.github.io/GlyphsIconGrid/">
-  <title>GlyphsIconGrid — construction grids for Glyphs</title>
+  <title>GlyphsIconGrid — construction grids and fixed centers for Glyphs</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=0.3.0-5">
   <script src="site.js" defer></script>
@@ -26,6 +26,7 @@
       <nav aria-label="Primary">
         <a href="#install">Install</a>
         <a href="#configure">Configure</a>
+        <a href="#horizontal-position">Position</a>
         <a href="#mcp">AI + MCP</a>
         <a href="https://ap.cx">AP.cx</a>
         <a href="https://github.com/thierryc/GlyphsIconGrid">GitHub</a>
@@ -37,8 +38,8 @@
     <section class="hero" id="top">
       <div class="hero-copy">
         <p class="eyebrow">Reporter plug-in · Glyphs 3.5 and 4</p>
-        <h1>A construction grid that follows the weight of your icons.</h1>
-        <p class="lede">Draw with a wide field of square cells, two useful inner circles, spokes, and metric-fitted keylines. Set one construction unit per master and keep the rest simple.</p>
+        <h1>A weight-aware icon grid you can position where the drawing needs it.</h1>
+        <p class="lede">Draw with square cells, circles, spokes, and metric-fitted keylines. Then right-click to fix the grid’s horizontal center on selected paths, the layer’s content, or the advance width.</p>
         <div class="actions">
           <a class="button primary" href="#install">Install GlyphsIconGrid</a>
           <a class="button secondary" href="https://github.com/thierryc/GlyphsIconGrid/releases/latest">Download release</a>
@@ -120,6 +121,21 @@
       </div>
     </section>
 
+    <section class="section" id="horizontal-position" aria-labelledby="horizontal-position-title">
+      <div class="section-heading">
+        <p class="eyebrow">New in 0.3.0 · Right-click in Edit view</p>
+        <h2 id="horizontal-position-title">Place the grid horizontally, then keep it there.</h2>
+        <p>With <strong>View → Show Icon Grid</strong> enabled, right-click in Edit view and open the <strong>Icon Grid</strong> submenu. Each centering command calculates one horizontal coordinate for the active layer and stores that fixed value. The grid does not follow the artwork afterward.</p>
+      </div>
+      <div class="option-grid" aria-label="Icon Grid right-click commands">
+        <article><h3>Center on Selected Paths</h3><p>Uses the midpoint of the combined bounds of the selected paths. Components are not included in this selection-based command.</p></article>
+        <article><h3>Center on Layer Content</h3><p>Uses the current combined bounds of every path and component on the layer, regardless of selection.</p></article>
+        <article><h3>Center in Advance Width</h3><p>Captures the current midpoint of the layer’s advance width and also works when the layer is empty.</p></article>
+        <article><h3>Reset Horizontal Center</h3><p>Removes the layer override and returns the grid to its configured origin behavior.</p></article>
+      </div>
+      <p class="centered-link">The setting is layer-specific and horizontal only. Moving artwork, changing roles, or changing advance width does not recalculate it, and no outline is moved.</p>
+    </section>
+
     <section class="section" aria-labelledby="options-title">
       <div class="section-heading">
         <p class="eyebrow">Options</p>
@@ -130,7 +146,7 @@
         <article><h3>Normal setup</h3><p>Use each master’s H stem. Set <code>gridSize</code> only for an intentional override.</p></article>
         <article><h3>Optional guides</h3><p>The live area fits the cap height automatically. Store padding only for a custom cell-based inset; cadence, spokes, and keylines already have useful defaults.</p></article>
         <article><h3>Appearance</h3><p>Color and opacity, with a blue default that stays distinct from Glyphs guides.</p></article>
-        <article><h3>Fixed horizontal position</h3><p>Choose <strong>Center on Selected Paths</strong>, <strong>Center on Layer Content</strong>, or <strong>Center in Advance Width</strong>. Each command stores one layer coordinate that stays fixed as the drawing changes.</p></article>
+        <article><h3>Fixed horizontal position</h3><p>Use the right-click <strong>Icon Grid</strong> submenu to capture one horizontal coordinate for the active layer. The value stays fixed as the drawing changes.</p></article>
         <article><h3>Automatic placement</h3><p>Use each master's native Mid Height when available. Width, height, columns, rows, rings, origin, and baseline offset remain available for custom canvases.</p></article>
       </div>
       <p class="centered-link"><a href="https://github.com/thierryc/GlyphsIconGrid/blob/main/docs/PARAMETERS.md">Read the plain-language parameter guide →</a></p>
