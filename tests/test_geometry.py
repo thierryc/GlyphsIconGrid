@@ -54,6 +54,57 @@ class GeometryTests(unittest.TestCase):
         geometry = build_geometry(1000, self.config(width=800, height=600))
         self.assertEqual(geometry.canvas.as_tuple(), (100.0, 0.0, 900.0, 600.0))
 
+    def test_explicit_horizontal_center_translates_every_primitive_without_moving_y(self):
+        config = self.config(
+            width=800,
+            height=600,
+            columns=8,
+            rows=6,
+            origin="top-right",
+            padding=1,
+            rings=2,
+            spokes=4,
+            showKeylines=True,
+        )
+        original = build_geometry(1000, config)
+        centered = build_geometry(1000, config, center_x=275)
+        offset = 275.0 - original.center[0]
+
+        self.assertEqual(centered.center, (275.0, original.center[1]))
+        self.assertEqual(centered.canvas.ymin, original.canvas.ymin)
+        self.assertEqual(centered.canvas.ymax, original.canvas.ymax)
+        self.assertEqual(centered.canvas.xmin, original.canvas.xmin + offset)
+        self.assertEqual(centered.canvas.xmax, original.canvas.xmax + offset)
+        self.assertEqual(centered.grid_bounds.ymin, original.grid_bounds.ymin)
+        self.assertEqual(centered.grid_bounds.ymax, original.grid_bounds.ymax)
+        self.assertEqual(centered.live_area.ymin, original.live_area.ymin)
+        self.assertEqual(centered.live_area.ymax, original.live_area.ymax)
+
+        for old, new in zip(original.all_grid_lines(), centered.all_grid_lines()):
+            self.assertAlmostEqual(new.x1, old.x1 + offset)
+            self.assertAlmostEqual(new.x2, old.x2 + offset)
+            self.assertEqual((new.y1, new.y2), (old.y1, old.y2))
+        for old, new in zip(original.rings, centered.rings):
+            self.assertEqual(new.cx, old.cx + offset)
+            self.assertEqual((new.cy, new.radius), (old.cy, old.radius))
+        for old, new in zip(original.spokes, centered.spokes):
+            self.assertAlmostEqual(new.x1, old.x1 + offset)
+            self.assertAlmostEqual(new.x2, old.x2 + offset)
+            self.assertEqual((new.y1, new.y2), (old.y1, old.y2))
+        for old, new in zip(original.keylines, centered.keylines):
+            self.assertEqual(new.x, old.x + offset)
+            self.assertEqual((new.y, new.width, new.height), (old.y, old.width, old.height))
+
+    def test_nonfinite_horizontal_center_is_ignored(self):
+        config = self.config(width=800, height=600, origin="bottom-left")
+        expected = build_geometry(1000, config)
+        for value in (None, float("nan"), float("inf")):
+            with self.subTest(value=value):
+                self.assertEqual(
+                    build_geometry(1000, config, center_x=value).canvas,
+                    expected.canvas,
+                )
+
     def test_default_odd_grid_cadence_is_symmetric_from_canvas_center(self):
         geometry = build_geometry(
             1000,

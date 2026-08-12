@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+## 0.3.0 — 2026-08-12
+
+- Adds optional fixed per-layer horizontal positioning under the versioned
+  `com.litsquare.icongrid` root, independently from artwork and semantic roles.
+- Adds right-click presets for selected-path union bounds, all layer path and
+  component bounds, and the current advance center, plus **Reset Horizontal
+  Center**. Every preset stores only its one-time finite x coordinate.
+- Preserves unrelated metadata and artwork through verified readback, redraw,
+  one-step Undo/Redo, invalid-data fallback, and reset.
+- Renders the horizontal-center legend as compact screen-stable blue text
+  without a background badge.
+- Adds guarded Glyphs MCP inspection, explicit-coordinate Set, Reset, position
+  candidates, documentation, behavioral coverage, and agent guidance.
+
 ## 0.2.0 — 2026-08-06
 
 - Centers the complete construction system on each active master's native,

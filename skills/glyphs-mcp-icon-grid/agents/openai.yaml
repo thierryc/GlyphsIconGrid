@@ -1,12 +1,12 @@
 interface:
   display_name: "Glyphs MCP Icon Grid"
-  short_description: "Simplify IconGrid through Glyphs MCP"
-  default_prompt: "Use $glyphs-mcp-icon-grid to configure the smallest necessary IconGrid setup, explain any advanced parameter, preview changes, and leave the font unsaved."
+  short_description: "Configure IconGrid and fixed layer centering"
+  default_prompt: "Use $glyphs-mcp-icon-grid to configure the smallest necessary IconGrid setup or a fixed layer-specific horizontal coordinate, preview changes, verify readback, preserve artwork, and leave the font unsaved."
 
 dependencies:
   tools:
     - type: "mcp"
       value: "glyphs_mcp_server"
-      description: "Local Glyphs MCP server with generic custom-parameter tools"
+      description: "Local Glyphs MCP server with custom-parameter, LitSquare role, and IconGrid centering tools"
       transport: "streamable_http"
       url: "http://127.0.0.1:9680/mcp/"

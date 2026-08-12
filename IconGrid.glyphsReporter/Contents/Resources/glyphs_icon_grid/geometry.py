@@ -168,7 +168,7 @@ def _rect_keyline(name, cx, cy, width, height):
     return Keyline(name, "rect", cx - width / 2.0, cy - height / 2.0, width, height)
 
 
-def build_geometry(width, config):
+def build_geometry(width, config, center_x=None):
     layer_width = _finite_positive(width)
     height = _finite_positive(getattr(config, "height", None))
     grid_width = _finite_positive(getattr(config, "width", height))
@@ -185,6 +185,15 @@ def build_geometry(width, config):
         canvas.xmax,
         canvas.ymax - baseline_offset,
     )
+    requested_center_x = _finite_number(center_x)
+    if requested_center_x is not None:
+        offset_x = requested_center_x - canvas.center[0]
+        canvas = Canvas(
+            canvas.xmin + offset_x,
+            canvas.ymin,
+            canvas.xmax + offset_x,
+            canvas.ymax,
+        )
     grid_size = _finite_positive(getattr(config, "grid_size", None))
     if grid_size is None:
         step_x = grid_width / float(config.columns)

@@ -46,6 +46,9 @@ class FakePath(object):
     def stroke(self):
         self.stroked = True
 
+    def fill(self):
+        self.operations.append(("fill",))
+
 
 class FakeColor(object):
     set_values = []
@@ -61,6 +64,14 @@ class FakeColor(object):
     @classmethod
     def gridColor(cls):
         return cls("grid")
+
+    @classmethod
+    def whiteColor(cls):
+        return cls("white")
+
+    @classmethod
+    def systemOrangeColor(cls):
+        return cls("orange")
 
     @classmethod
     def colorWithCalibratedRed_green_blue_alpha_(cls, red, green, blue, alpha):
@@ -109,12 +120,103 @@ class FakeReporterPlugin(object):
         self.controller = None
         self.messages = []
         self.scale = 2.0
+        self.drawn_text = []
 
     def getScale(self):
         return self.scale
 
     def logToConsole(self, message):
         self.messages.append(message)
+
+    def drawTextAtPoint(self, *arguments):
+        self.drawn_text.append(arguments)
+
+
+class FakeMenuItem(object):
+    def __init__(self):
+        self.title = ""
+        self.action = None
+        self.target = None
+        self.enabled = True
+        self.submenu = None
+
+    @classmethod
+    def alloc(cls):
+        return cls()
+
+    @classmethod
+    def separatorItem(cls):
+        item = cls()
+        item.title = "separator"
+        item.enabled = False
+        return item
+
+    def initWithTitle_action_keyEquivalent_(self, title, action, key):
+        self.title = title
+        self.action = action
+        return self
+
+    def setTarget_(self, target):
+        self.target = target
+
+    def setEnabled_(self, enabled):
+        self.enabled = bool(enabled)
+
+    def setSubmenu_(self, submenu):
+        self.submenu = submenu
+
+
+class FakeMenu(object):
+    def __init__(self):
+        self.title = ""
+        self.items = []
+
+    @classmethod
+    def alloc(cls):
+        return cls()
+
+    def initWithTitle_(self, title):
+        self.title = title
+        return self
+
+    def addItem_(self, item):
+        self.items.append(item)
+
+
+class FakeNotificationCenter(object):
+    notifications = []
+
+    @classmethod
+    def defaultCenter(cls):
+        return cls()
+
+    def postNotificationName_object_userInfo_(self, name, owner, info):
+        self.__class__.notifications.append((name, owner, info))
+
+
+class FakeUndoManager(object):
+    def __init__(self):
+        self.depth = 0
+        self.group_count = 0
+        self.handlers = []
+        self.action_names = []
+
+    def beginUndoGrouping(self):
+        self.depth += 1
+        self.group_count += 1
+
+    def endUndoGrouping(self):
+        self.depth -= 1
+
+    def registerUndoWithTarget_handler_(self, target, handler):
+        self.handlers.append((target, handler))
+
+    def setActionName_(self, name):
+        self.action_names.append(name)
+
+    def undo(self):
+        target, handler = self.handlers.pop()
+        handler(target)
 
 
 class Parameter(object):
@@ -272,6 +374,33 @@ class FakeAnchor(object):
         return class_name == "GSAnchor"
 
 
+class SemanticPoint(object):
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+
+class SemanticRect(object):
+    def __init__(self, x, y, width, height):
+        self.origin = SemanticPoint(x, y)
+        self.size = type("Size", (), {"width": width, "height": height})()
+
+
+class SemanticPath(object):
+    def __init__(self, role, bounds, selected=False):
+        self.attributes = {}
+        if role is not None:
+            self.attributes["com.litsquare.role"] = role
+        self.bounds = SemanticRect(*bounds)
+        self.selected = selected
+        self.nodes = []
+
+
+class SemanticComponent(object):
+    def __init__(self, bounds):
+        self.bounds = SemanticRect(*bounds)
+
+
 class FreshNodeProxy(object):
     """Model fresh PyObjC wrappers for one retained native GSNode."""
 
@@ -308,11 +437,18 @@ def layer_fixture(
     stem_values=None,
     metric_definitions=None,
     metric_values=None,
+    paths=None,
+    components=None,
+    shapes=None,
+    user_data=None,
 ):
     font = owner(**(font_parameters or {}))
     font.upm = 1000
     font.stems = list(stem_definitions or [])
     font.metrics = list(metric_definitions or [])
+    document = type("Document", (), {})()
+    document.undoManager = FakeUndoManager()
+    font.parent = document
     master = owner(**(master_parameters or {}))
     master.ascender = 800
     master.capHeight = 700
@@ -321,16 +457,30 @@ def layer_fixture(
     master.stems = stem_values or {}
     master.metrics = metric_values or {}
     glyph = type("Glyph", (), {"parent": font})()
-    return type(
+    attributes = {
+        "parent": glyph,
+        "master": master,
+        "width": width,
+        "selection": list(selection or []),
+        "paths": list(paths or []),
+        "components": list(components or []),
+        "userData": dict(user_data or {}),
+        "change_depth": 0,
+        "change_count": 0,
+        "beginChanges": lambda self: setattr(self, "change_depth", self.change_depth + 1),
+        "endChanges": lambda self: (
+            setattr(self, "change_depth", self.change_depth - 1),
+            setattr(self, "change_count", self.change_count + 1),
+        ),
+    }
+    if shapes is not None:
+        attributes["shapes"] = list(shapes)
+    layer = type(
         "Layer",
         (),
-        {
-            "parent": glyph,
-            "master": master,
-            "width": width,
-            "selection": list(selection or []),
-        },
+        attributes,
     )()
+    return layer
 
 
 class PluginAdapterTests(unittest.TestCase):
@@ -338,7 +488,7 @@ class PluginAdapterTests(unittest.TestCase):
     def setUpClass(cls):
         cls.original_modules = {
             name: sys.modules.get(name)
-            for name in ("objc", "AppKit", "GlyphsApp", "GlyphsApp.plugins")
+            for name in ("objc", "AppKit", "Foundation", "GlyphsApp", "GlyphsApp.plugins")
         }
         objc = types.ModuleType("objc")
         objc.python_method = lambda function: function
@@ -347,6 +497,10 @@ class PluginAdapterTests(unittest.TestCase):
         appkit.NSColor = FakeColor
         appkit.NSMakeRect = lambda x, y, width, height: (x, y, width, height)
         appkit.NSClassFromString = lambda name: name
+        appkit.NSMenu = FakeMenu
+        appkit.NSMenuItem = FakeMenuItem
+        foundation = types.ModuleType("Foundation")
+        foundation.NSNotificationCenter = FakeNotificationCenter
         glyphs = types.ModuleType("GlyphsApp")
         glyphs.Glyphs = FAKE_GLYPHS
         glyphs.GSMetricsTypeMidHeight = 5
@@ -356,6 +510,7 @@ class PluginAdapterTests(unittest.TestCase):
         sys.modules.update({
             "objc": objc,
             "AppKit": appkit,
+            "Foundation": foundation,
             "GlyphsApp": glyphs,
             "GlyphsApp.plugins": plugins,
         })
@@ -375,6 +530,7 @@ class PluginAdapterTests(unittest.TestCase):
     def setUp(self):
         FakePath.instances = []
         FakeColor.set_values = []
+        FakeNotificationCenter.notifications = []
         FAKE_GLYPHS.callbacks = []
         FAKE_GLYPHS.redraw_count = 0
         self.plugin = self.module.GlyphsIconGridReporter()
@@ -400,6 +556,118 @@ class PluginAdapterTests(unittest.TestCase):
         self.assertEqual(self.plugin.menuName, "Icon Grid")
         self.assertFalse(hasattr(self.plugin, "generalContextMenus"))
 
+    def test_context_submenu_exposes_fixed_position_presets(self):
+        selected = SemanticPath("detail", (100, 0, 200, 300), selected=True)
+        component = SemanticComponent((600, 0, 100, 100))
+        layer = layer_fixture(paths=[selected], components=[component])
+        self.configure_tool(layer)
+        menu = self.plugin.conditionalContextMenus()[0]["menu"]
+        self.assertEqual(menu.title, "Icon Grid")
+        self.assertEqual(
+            [item.title for item in menu.submenu.items],
+            [
+                "Center on Selected Paths",
+                "Center on Layer Content",
+                "Center in Advance Width",
+                "separator",
+                "Reset Horizontal Center",
+            ],
+        )
+        self.assertTrue(menu.submenu.items[0].enabled)
+        self.assertTrue(menu.submenu.items[1].enabled)
+        self.assertTrue(menu.submenu.items[2].enabled)
+        self.assertFalse(menu.submenu.items[4].enabled)
+
+        layer.userData["com.litsquare.icongrid"] = {
+            "schemaVersion": 1,
+            "centerX": {"mode": "coordinate", "x": 200},
+        }
+        refreshed = self.plugin.conditionalContextMenus()[0]["menu"]
+        self.assertTrue(refreshed.submenu.items[4].enabled)
+
+    def test_selected_path_set_and_reset_are_namespaced_verified_and_undoable(self):
+        selected = SemanticPath("detail", (100, 0, 200, 300), selected=True)
+        selected.attributes["container"] = "preserve"
+        layer = layer_fixture(paths=[selected], user_data={"com.example.keep": 7})
+        self.configure_tool(layer)
+        manager = layer.parent.parent.parent.undoManager
+
+        self.plugin.centerOnSelectedPaths_(None)
+        self.assertEqual(
+            layer.userData["com.litsquare.icongrid"],
+            {
+                "schemaVersion": 1,
+                "centerX": {"mode": "coordinate", "x": 200.0},
+            },
+        )
+        self.assertEqual(layer.userData["com.example.keep"], 7)
+        self.assertEqual(selected.attributes["com.litsquare.role"], "detail")
+        self.assertEqual(selected.attributes["container"], "preserve")
+        self.assertNotIn("com.litsquare.icongrid.centerX", selected.attributes)
+        self.assertEqual(manager.group_count, 1)
+        self.assertEqual(manager.depth, 0)
+        self.assertEqual(layer.change_depth, 0)
+        self.assertEqual(layer.change_count, 1)
+        self.assertEqual(FAKE_GLYPHS.redraw_count, 1)
+        self.assertEqual(
+            FakeNotificationCenter.notifications[-1][0],
+            "com.litsquare.icongrid.changed",
+        )
+
+        manager.undo()
+        self.assertNotIn("com.litsquare.icongrid", layer.userData)
+        self.assertEqual(selected.attributes["com.litsquare.role"], "detail")
+        manager.undo()
+        self.assertIn("com.litsquare.icongrid", layer.userData)
+        self.assertEqual(selected.attributes["com.litsquare.role"], "detail")
+
+        self.plugin.resetHorizontalCenter_(None)
+        self.assertNotIn("com.litsquare.icongrid", layer.userData)
+        self.assertEqual(selected.attributes["com.litsquare.role"], "detail")
+        self.assertEqual(FakeNotificationCenter.notifications[-1][2]["action"], "reset")
+
+    def test_layer_content_and_advance_presets_store_snapshots(self):
+        path = SemanticPath("body", (100, 0, 200, 300))
+        component = SemanticComponent((600, 0, 100, 100))
+        layer = layer_fixture(paths=[path], components=[component], width=1043)
+        self.configure_tool(layer)
+        self.plugin.centerOnLayerContent_(None)
+        self.assertEqual(
+            layer.userData["com.litsquare.icongrid"]["centerX"],
+            {"mode": "coordinate", "x": 400.0},
+        )
+        component.bounds = SemanticRect(900, 0, 100, 100)
+        self.assertEqual(path.attributes["com.litsquare.role"], "body")
+        self.plugin.centerInAdvanceWidth_(None)
+        self.assertEqual(
+            layer.userData["com.litsquare.icongrid"]["centerX"],
+            {"mode": "coordinate", "x": 521.5},
+        )
+        layer.width = 1200
+        self.plugin._centering_render_cache = None
+        _config, geometry = self.plugin._geometry_for_layer(layer)
+        self.assertEqual(geometry.center[0], 521.5)
+
+    def test_context_set_is_disabled_and_safe_without_selected_paths(self):
+        unselected = SemanticPath(None, (100, 0, 200, 300))
+        layer = layer_fixture(paths=[unselected])
+        self.configure_tool(layer)
+        menu = self.plugin.conditionalContextMenus()[0]["menu"]
+        self.assertFalse(menu.submenu.items[0].enabled)
+        self.assertTrue(menu.submenu.items[1].enabled)
+        self.assertTrue(menu.submenu.items[2].enabled)
+        self.plugin.centerOnSelectedPaths_(None)
+        self.assertEqual(unselected.attributes, {})
+        self.assertEqual(layer.userData, {})
+        self.assertTrue(any("finite bounds" in message.lower() for message in self.plugin.messages))
+
+        empty = layer_fixture()
+        self.configure_tool(empty)
+        empty_menu = self.plugin.conditionalContextMenus()[0]["menu"]
+        self.assertFalse(empty_menu.submenu.items[0].enabled)
+        self.assertFalse(empty_menu.submenu.items[1].enabled)
+        self.assertTrue(empty_menu.submenu.items[2].enabled)
+
     def test_background_batches_and_strokes_geometry(self):
         self.plugin.background(layer_fixture())
         stroked = [path for path in FakePath.instances if path.stroked]
@@ -409,6 +677,61 @@ class PluginAdapterTests(unittest.TestCase):
         self.assertTrue(
             all(value == (10.0 / 255.0, 132.0 / 255.0, 1.0) for value, _alpha in FakeColor.set_values)
         )
+
+    def test_fixed_center_does_not_move_with_artwork_and_draws_status(self):
+        path = SemanticPath("body", (100, 20, 200, 300))
+        layer = layer_fixture(
+            paths=[path],
+            user_data={
+                "com.litsquare.icongrid": {
+                    "schemaVersion": 1,
+                    "centerX": {"mode": "coordinate", "x": 200},
+                }
+            },
+            metric_definitions=[MetricDefinition(5, "mid-height")],
+            metric_values={"mid-height": MetricValue(353)},
+        )
+        self.configure_tool(layer)
+        _config, geometry = self.plugin._geometry_for_layer(layer)
+        self.assertEqual(geometry.center, (200.0, 353.0))
+
+        self.plugin.foreground(layer)
+        labels = [args for args in self.plugin.drawn_text if args[0] == "Horizontal center · x 200"]
+        self.assertEqual(len(labels), 1)
+        self.assertEqual(labels[0][2], 10.0)
+        self.assertEqual(labels[0][3].value, (10.0 / 255.0, 132.0 / 255.0, 1.0))
+        self.assertTrue(any(path.stroked for path in FakePath.instances))
+        self.assertFalse(any(("fill",) in path.operations for path in FakePath.instances))
+
+        path.bounds = SemanticRect(300, 20, 200, 300)
+        path.attributes["com.litsquare.role"] = "detail"
+        self.plugin._centering_render_cache = None
+        _config, moved = self.plugin._geometry_for_layer(layer)
+        self.assertEqual(moved.center, (200.0, 353.0))
+
+    def test_invalid_policy_uses_configured_position_and_draws_amber_warning(self):
+        layer = layer_fixture(
+            width=800,
+            font_parameters={"IconGrid.width": 600, "IconGrid.origin": "bottom-left"},
+            user_data={
+                "com.litsquare.icongrid": {
+                    "schemaVersion": 1,
+                    "centerX": {"mode": "roleBounds", "role": "body"},
+                }
+            },
+        )
+        self.configure_tool(layer)
+        _config, geometry = self.plugin._geometry_for_layer(layer)
+        self.assertEqual(geometry.center[0], 300.0)
+        self.plugin.foreground(layer)
+        self.assertTrue(
+            any(
+                args[0] == "Horizontal center setting invalid · using configured position"
+                for args in self.plugin.drawn_text
+            )
+        )
+        self.assertTrue(any(value == "orange" for value, _alpha in FakeColor.set_values))
+        self.assertFalse(any(("fill",) in path.operations for path in FakePath.instances))
 
     def test_invalid_parameters_warn_once_across_redraws(self):
         layer = layer_fixture(font_parameters={"IconGrid.columns": "invalid"})

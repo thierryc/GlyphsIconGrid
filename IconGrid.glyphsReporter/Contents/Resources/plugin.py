@@ -6,10 +6,25 @@ from __future__ import division, print_function, unicode_literals
 import math
 
 import objc
-from AppKit import NSBezierPath, NSClassFromString, NSColor, NSMakeRect
+from AppKit import NSBezierPath, NSClassFromString, NSColor, NSMakeRect, NSMenu, NSMenuItem
+from Foundation import NSNotificationCenter
 from GlyphsApp import Glyphs, GSMetricsTypeMidHeight, MOUSEMOVED
 from GlyphsApp.plugins import ReporterPlugin
 
+from glyphs_icon_grid.centering import (
+	CenteringError,
+	NOTIFICATION_NAME,
+	layer_content_bounds,
+	path_bounds,
+	prepare_reset_policy,
+	prepare_set_policy_for_advance,
+	prepare_set_policy_for_layer_content,
+	prepare_set_policy_for_paths,
+	read_root,
+	resolve_horizontal_center,
+	selected_paths,
+	write_root,
+)
 from glyphs_icon_grid.config import resolve_config
 from glyphs_icon_grid.geometry import (
 	build_geometry,
@@ -34,6 +49,11 @@ from glyphs_icon_grid.runtime import (
 
 
 _MAX_ALIGNMENT_POINTS = 64
+
+
+def _object_value(owner, name):
+	value = getattr(owner, name, None)
+	return value() if callable(value) else value
 
 
 def _rect(canvas):
@@ -188,6 +208,159 @@ def _graphic_view(controller):
 		return None
 
 
+def _active_layer(plugin):
+	view = _graphic_view(_controller(plugin))
+	if view is not None:
+		try:
+			layer = _object_value(view, "activeLayer")
+			if layer is not None:
+				return layer
+		except Exception:
+			pass
+	font = getattr(Glyphs, "font", None)
+	try:
+		layers = list(_object_value(font, "selectedLayers") or ())
+	except Exception:
+		layers = []
+	return layers[0] if len(layers) == 1 else None
+
+
+def _undo_manager(layer):
+	try:
+		glyph = _object_value(layer, "parent")
+		font = _object_value(glyph, "parent")
+		document = _object_value(font, "parent")
+		return _object_value(document, "undoManager")
+	except Exception:
+		return None
+
+
+def _begin_layer_changes(layer):
+	method = getattr(layer, "beginChanges", None)
+	if callable(method):
+		method()
+		return True
+	return False
+
+
+def _end_layer_changes(layer, opened):
+	if opened:
+		method = getattr(layer, "endChanges", None)
+		if callable(method):
+			method()
+
+
+def _post_centering_change(layer, action):
+	try:
+		center = NSNotificationCenter.defaultCenter()
+		center.postNotificationName_object_userInfo_(
+			NOTIFICATION_NAME,
+			layer,
+			{"action": action},
+		)
+	except Exception:
+		pass
+	try:
+		Glyphs.redraw()
+	except Exception:
+		pass
+
+
+def _register_centering_inverse(manager, layer, present, value):
+	restore_present = bool(present)
+	restore_value = value
+
+	def restore(target):
+		current_present, current_value = read_root(target)
+		_register_centering_inverse(
+			manager,
+			target,
+			current_present,
+			current_value,
+		)
+		opened = _begin_layer_changes(target)
+		try:
+			write_root(target, restore_present, restore_value)
+		finally:
+			_end_layer_changes(target, opened)
+		_post_centering_change(target, "undo")
+
+	try:
+		manager.registerUndoWithTarget_handler_(layer, restore)
+		return True
+	except Exception:
+		return False
+
+
+def _apply_policy_change(layer, change, action_name, notification_action):
+	if not change.changed:
+		return False
+	manager = _undo_manager(layer)
+	if manager is None:
+		raise RuntimeError("Glyphs did not provide an Undo manager for this layer.")
+	begin = getattr(manager, "beginUndoGrouping", None)
+	end = getattr(manager, "endUndoGrouping", None)
+	if not callable(begin) or not callable(end):
+		raise RuntimeError("Glyphs did not provide an Undo grouping context.")
+	begin()
+	opened = False
+	try:
+		opened = _begin_layer_changes(layer)
+		write_root(layer, change.after_present, change.after_value)
+		if not _register_centering_inverse(
+			manager,
+			layer,
+			change.before_present,
+			change.before_value,
+		):
+			write_root(layer, change.before_present, change.before_value)
+			raise RuntimeError("Glyphs could not register Undo for the centering change.")
+		set_action_name = getattr(manager, "setActionName_", None)
+		if callable(set_action_name):
+			set_action_name(action_name)
+	finally:
+		_end_layer_changes(layer, opened)
+		end()
+	_post_centering_change(layer, notification_action)
+	return True
+
+
+def _menu_item(title, action, target, enabled):
+	item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, action, "")
+	item.setTarget_(target)
+	item.setEnabled_(bool(enabled))
+	return item
+
+
+def _status_color(resolution, base_color):
+	if resolution.state == "valid":
+		return base_color
+	method = getattr(NSColor, "systemOrangeColor", None)
+	if callable(method):
+		return method()
+	return base_color
+
+
+def _status_text(resolution):
+	if resolution.state == "valid":
+		coordinate = "{:.2f}".format(resolution.resolved_x).rstrip("0").rstrip(".")
+		return "Horizontal center · x {}".format(coordinate)
+	if resolution.state == "unsupported_schema":
+		return "Horizontal center schema unsupported · using configured position"
+	return "Horizontal center setting invalid · using configured position"
+
+
+def _center_marker_path(center, scale):
+	cx, cy = center
+	radius = 5.0 / scale
+	path = NSBezierPath.bezierPath()
+	path.moveToPoint_((cx - radius, cy))
+	path.lineToPoint_((cx + radius, cy))
+	path.moveToPoint_((cx, cy - radius))
+	path.lineToPoint_((cx, cy + radius))
+	return path
+
+
 def _invalidate_edit_view(controller):
 	view = _graphic_view(controller)
 	if view is None:
@@ -217,6 +390,7 @@ class GlyphsIconGridReporter(ReporterPlugin):
 		self._creation_hover_point = None
 		self._creation_hover_hits = ()
 		self._hover_render_cache = None
+		self._centering_render_cache = None
 		self._creation_hover_callback_registered = False
 
 	def willActivate(self):
@@ -233,6 +407,7 @@ class GlyphsIconGridReporter(ReporterPlugin):
 		self._creation_hover_point = None
 		self._creation_hover_hits = ()
 		self._hover_render_cache = None
+		self._centering_render_cache = None
 
 	@objc.python_method
 	def __del__(self):
@@ -340,9 +515,120 @@ class GlyphsIconGridReporter(ReporterPlugin):
 			print("IconGrid: {}".format(message))
 
 	@objc.python_method
+	def conditionalContextMenus(self):
+		layer = _active_layer(self)
+		context = resolve_layer_context(layer)
+		if layer is None or context is None:
+			return []
+		resolution = resolve_horizontal_center(layer)
+		paths = selected_paths(layer)
+		submenu = NSMenu.alloc().initWithTitle_("Icon Grid")
+		submenu.addItem_(
+			_menu_item(
+				"Center on Selected Paths",
+				"centerOnSelectedPaths:",
+				self,
+				bool(paths) and any(path_bounds(path) is not None for path in paths),
+			)
+		)
+		submenu.addItem_(
+			_menu_item(
+				"Center on Layer Content",
+				"centerOnLayerContent:",
+				self,
+				layer_content_bounds(layer) is not None,
+			)
+		)
+		submenu.addItem_(
+			_menu_item(
+				"Center in Advance Width",
+				"centerInAdvanceWidth:",
+				self,
+				True,
+			)
+		)
+		submenu.addItem_(NSMenuItem.separatorItem())
+		submenu.addItem_(
+			_menu_item(
+				"Reset Horizontal Center",
+				"resetHorizontalCenter:",
+				self,
+				resolution.policy_present,
+			)
+		)
+		parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+			"Icon Grid",
+			None,
+			"",
+		)
+		parent.setSubmenu_(submenu)
+		return [{"menu": parent}]
+
+	def centerOnSelectedPaths_(self, sender):
+		layer = _active_layer(self)
+		if layer is None:
+			return
+		try:
+			change = prepare_set_policy_for_paths(layer, selected_paths(layer))
+			_apply_policy_change(
+				layer,
+				change,
+				"Center Icon Grid on Selected Paths",
+				"set-selected-paths",
+			)
+		except (CenteringError, RuntimeError) as error:
+			self._warn_once(str(error))
+
+	def centerOnLayerContent_(self, sender):
+		layer = _active_layer(self)
+		if layer is None:
+			return
+		try:
+			change = prepare_set_policy_for_layer_content(layer)
+			_apply_policy_change(
+				layer,
+				change,
+				"Center Icon Grid on Layer Content",
+				"set-layer-content",
+			)
+		except (CenteringError, RuntimeError) as error:
+			self._warn_once(str(error))
+
+	def centerInAdvanceWidth_(self, sender):
+		layer = _active_layer(self)
+		if layer is None:
+			return
+		try:
+			change = prepare_set_policy_for_advance(layer)
+			_apply_policy_change(
+				layer,
+				change,
+				"Center Icon Grid in Advance Width",
+				"set-advance",
+			)
+		except (CenteringError, RuntimeError) as error:
+			self._warn_once(str(error))
+
+	def resetHorizontalCenter_(self, sender):
+		layer = _active_layer(self)
+		if layer is None:
+			return
+		try:
+			change = prepare_reset_policy(layer)
+			_apply_policy_change(
+				layer,
+				change,
+				"Reset Icon Grid Horizontal Center",
+				"reset",
+			)
+		except (CenteringError, RuntimeError) as error:
+			self._warn_once(str(error))
+
+	@objc.python_method
 	def _geometry_for_layer(self, layer):
 		context = resolve_layer_context(layer)
 		if context is None:
+			self._centering_render_cache = None
 			return None
 		config, warnings = resolve_config(
 			parameter_entries(context.font),
@@ -361,10 +647,26 @@ class GlyphsIconGridReporter(ReporterPlugin):
 		)
 		for warning in warnings:
 			self._warn_once(warning)
-		geometry = build_geometry(context.width, config)
+		centering = resolve_horizontal_center(layer, context.width)
+		if centering.message:
+			self._warn_once(centering.message)
+		center_x = centering.resolved_x if centering.use_explicit_center else None
+		geometry = build_geometry(context.width, config, center_x=center_x)
 		if geometry is None:
+			self._centering_render_cache = None
 			return None
+		self._centering_render_cache = (layer, config, geometry, centering)
 		return config, geometry
+
+	@objc.python_method
+	def _centering_render_for_layer(self, layer):
+		cache = self._centering_render_cache
+		if cache is not None and _same_object(cache[0], layer):
+			return cache[1:]
+		resolved = self._geometry_for_layer(layer)
+		if resolved is None or self._centering_render_cache is None:
+			return None
+		return self._centering_render_cache[1:]
 
 	@objc.python_method
 	def _moving_node_points(self, layer, controller):
@@ -519,6 +821,44 @@ class GlyphsIconGridReporter(ReporterPlugin):
 				1.4,
 				scale,
 			)
+		return None
+
+	@objc.python_method
+	def foreground(self, layer):
+		controller = _controller(self)
+		if not tool_allows_drawing(controller, NSClassFromString):
+			return None
+		render = self._centering_render_for_layer(layer)
+		if render is None:
+			return None
+		config, geometry, resolution = render
+		if not resolution.policy_present:
+			return None
+		scale = _positive_scale(self.getScale())
+		if scale is None:
+			return None
+		base_color = _base_color(config.color)
+		marker_color = _status_color(resolution, base_color)
+		_stroke(
+			_center_marker_path(geometry.center, scale),
+			marker_color,
+			min(1.0, max(0.45, config.opacity * 2.0)),
+			1.2,
+			scale,
+		)
+
+		text = _status_text(resolution)
+		x = geometry.canvas.xmin + 6.0 / scale
+		y = geometry.canvas.ymax - 16.0 / scale
+		try:
+			self.drawTextAtPoint(
+				text,
+				(x, y),
+				10.0,
+				marker_color,
+			)
+		except Exception:
+			pass
 		return None
 
 	@objc.python_method

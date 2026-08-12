@@ -93,6 +93,46 @@ Setting `IconGrid.baselineOffset` explicitly replaces either automatic path;
 positive values move the canvas down. A non-default `IconGrid.origin` retains
 its configured vertical anchor unless a baseline offset is also stored.
 
+### Choose a fixed horizontal position
+
+The configured `IconGrid.origin` remains the default. For a layer-specific
+override, activate **View → Show Icon Grid**, right-click in Edit view, and use:
+
+- **Icon Grid → Center on Selected Paths** to snapshot the midpoint of the
+  finite union bounds of selected paths. Components are excluded.
+- **Icon Grid → Center on Layer Content** to snapshot the midpoint of all
+  finite path and component bounds, regardless of selection.
+- **Icon Grid → Center in Advance Width** to snapshot the current
+  `layer.width / 2`. This remains available on an empty layer.
+
+The first command is disabled without a finite selected path; the second is
+disabled without finite layer content. Every command stores only its calculated
+x coordinate. Moving or deleting artwork, changing components or path roles,
+changing selection, and changing the advance width never move an established
+center. Run a preset again to capture a new coordinate.
+
+This is horizontal only. Mid Height, the vertical origin, baseline offset,
+grid phase, circles, spokes, frames, keylines, and every y coordinate remain
+unchanged. While a valid override is active, the reporter shows a small target
+and the compact blue, background-free label `Horizontal center · x VALUE`.
+Invalid data uses the unoverridden configured position and amber feedback.
+
+Choose **Icon Grid → Reset Horizontal Center** to remove the active layer's
+override and return to configured-origin placement. Set and Reset are one-step
+Undo/Redo operations, redraw the document, and leave it unsaved.
+
+The override is layer-specific:
+
+```json
+layer.userData["com.litsquare.icongrid"] = {
+  "schemaVersion": 1,
+  "centerX": {"mode": "coordinate", "x": 521.5}
+}
+```
+
+No source bounds, selection, path or component identifier, role, unnamespaced
+key, `com.leetsquare` key, or IconGrid-specific path attribute is written.
+
 The automatic live diameter is `cap height / 0.8`. Material’s landscape
 rectangle is 80% of that diameter, so it runs exactly from baseline to cap
 height only when their midpoint is also the construction center. A distinct
@@ -166,6 +206,10 @@ Set `IconGrid.width` and `IconGrid.height` in font units, then choose matching c
 
 Delete the relevant `IconGrid.*` record from the master to inherit the font value. Delete it from both master and font scopes to use the built-in default. Through Glyphs MCP, deletion is represented by JSON `null`; see [Configuring GlyphsIconGrid with Glyphs MCP](GLYPHS_MCP.md).
 
+Layer semantic centering is reset separately with **Icon Grid → Reset
+Horizontal Center** or the MCP `reset_icon_grid_horizontal_center` tool. That
+reset preserves all path roles and unrelated user data.
+
 ## Troubleshooting
 
 ### The grid is not visible
@@ -178,6 +222,9 @@ Delete the relevant `IconGrid.*` record from the master to inherit the font valu
 
 ### The grid is not centered as expected
 
+- If `Horizontal center · x VALUE` is visible, the active layer is using that
+  stored coordinate. Moving artwork will not update it; run a preset again.
+- If the label is amber, reset or replace the invalid layer policy.
 - Remove explicit `IconGrid.origin`, `IconGrid.baselineOffset`, `IconGrid.width`, and `IconGrid.height` values to restore the default font-aligned placement.
 - Check the active master's unfiltered Mid Height. A usable position is the
   automatic vertical center; its overshoot is ignored.
@@ -185,7 +232,9 @@ Delete the relevant `IconGrid.*` record from the master to inherit the font valu
   center is halfway between baseline and cap height.
 - Check for a master-level override; it takes precedence over the font one.
 - Check `IconGrid.gridMode`: `odd` centers a cell on the construction axes, while `even` centers intersecting grid lines.
-- Confirm the glyph has the intended advance width. Horizontal centering follows the active layer's advance, not its outline bounds.
+- When no fixed layer policy is active, confirm the glyph has the intended advance
+  width. Default horizontal centering follows the active layer's advance, not
+  its outline bounds.
 
 ### The cells are rectangular
 

@@ -13,8 +13,10 @@ Visit the [GlyphsIconGrid website](https://thierryc.github.io/GlyphsIconGrid/) f
 ## Features
 
 - A 24 × 24 one-em square construction canvas by default.
-- Horizontal centering on the glyph advance and master-native Mid Height
-  centering, with baseline-to-cap-height midpoint fallback.
+- Horizontal positioning on the configured origin, with optional fixed
+  per-layer coordinates captured from selected paths, all layer content, or
+  the current advance center. Vertical placement remains master-native Mid
+  Height centering, with baseline-to-cap-height midpoint fallback.
 - An expanded background grid that reaches four stem-sized cells beyond the icon square in every direction.
 - A cell-centered `odd` grid by default, with an optional line-centered `even` mode.
 - Metric-fitted live area, up to two stem-spaced inner circles, radial spokes, and Material-derived circle, square, portrait, and landscape keylines.
@@ -63,9 +65,17 @@ distinct Mid Height moves the rectangle without changing its dimensions. Store
 
 All other settings are optional. The [plain-language parameter guide](docs/PARAMETERS.md) separates the two normal controls from guide, appearance, and advanced compatibility options. See the [human user guide](docs/USER_GUIDE.md) for recipes and troubleshooting.
 
+For a fixed layer-specific horizontal position, right-click in Edit view while
+the reporter is active and choose **Icon Grid → Center on Selected Paths**,
+**Center on Layer Content**, or **Center in Advance Width**. Each command
+calculates a coordinate once and stores only that x at
+`layer.userData["com.litsquare.icongrid"]`. Later artwork, role, selection, and
+advance-width changes do not move the grid. **Reset Horizontal Center** removes
+the override and returns to configured-origin placement.
+
 ## Glyphs MCP automation
 
-Every release includes the distributable [`glyphs-mcp-icon-grid` skill](skills/glyphs-mcp-icon-grid/SKILL.md). It inspects font and master scopes, validates every `IconGrid.*` value, previews writes, removes redundant settings safely, reads the result back, and never saves the font implicitly.
+Every release includes the distributable [`glyphs-mcp-icon-grid` skill](skills/glyphs-mcp-icon-grid/SKILL.md). It inspects font and master scopes, validates every `IconGrid.*` value, and manages the separate fixed layer-level center. It previews writes, preserves artwork and unrelated metadata, reads the result back, and never saves the font implicitly.
 
 Connect the Glyphs MCP **Edit** profile and verify the target font before changing it. The [Glyphs MCP guide](docs/GLYPHS_MCP.md) covers installation, safe calls, inheritance, and example prompts.
 

@@ -114,7 +114,7 @@ class DocumentationTests(unittest.TestCase):
         index = os.path.join(output, "index.html")
         with open(index, "r", encoding="utf-8") as handle:
             source = handle.read()
-        self.assertIn('href="styles.css?v=0.2.0-4"', source)
+        self.assertIn('href="styles.css?v=0.3.0-5"', source)
         self.assertIn('id="install"', source)
         self.assertIn('id="configure"', source)
         self.assertIn('id="mcp"', source)
