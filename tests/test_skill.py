@@ -38,11 +38,24 @@ class GlyphsMcpIconGridSkillTests(unittest.TestCase):
         self.assertIn("Never set `columns`, `rows`, or `rings`", source)
         self.assertIn("which built-in defaults remain intentionally unstored", source)
         self.assertIn("references/release-verification.md", source)
+        self.assertIn("get_icon_grid_horizontal_center", source)
+        self.assertIn("set_icon_grid_horizontal_center", source)
+        self.assertIn("reset_icon_grid_horizontal_center", source)
+        self.assertIn('layer.userData["com.litsquare.icongrid"]', source)
+        self.assertIn('"mode": "coordinate"', source)
+        self.assertIn("Center on Selected Paths", source)
+        self.assertIn("Center on Layer Content", source)
+        self.assertIn("Center in Advance Width", source)
+        self.assertIn("Reset Horizontal Center", source)
+        self.assertIn("must never recalculate it", source)
 
     def test_openai_metadata_declares_local_glyphs_mcp_dependency(self):
         source = read(os.path.join("agents", "openai.yaml"))
         self.assertIn('display_name: "Glyphs MCP Icon Grid"', source)
-        self.assertIn('short_description: "Simplify IconGrid through Glyphs MCP"', source)
+        self.assertIn(
+            'short_description: "Configure IconGrid and fixed layer centering"',
+            source,
+        )
         self.assertIn("smallest necessary IconGrid setup", source)
         self.assertIn('value: "glyphs_mcp_server"', source)
         self.assertIn('url: "http://127.0.0.1:9680/mcp/"', source)

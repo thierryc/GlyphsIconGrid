@@ -1,6 +1,12 @@
 # Configuring GlyphsIconGrid with Glyphs MCP
 
-GlyphsIconGrid stores its configuration as `IconGrid.*` custom parameters, so the local [Glyphs MCP server](https://github.com/thierryc/Glyphs-mcp) can inspect and edit the same values shown in Font Info. The repository includes a guarded skill at [`skills/glyphs-mcp-icon-grid`](../skills/glyphs-mcp-icon-grid/SKILL.md) for this workflow.
+GlyphsIconGrid stores font/master configuration as `IconGrid.*` custom
+parameters. Its optional fixed horizontal center is a separate layer policy at
+`layer.userData["com.litsquare.icongrid"]`, independent from artwork and path
+semantics. The local
+[Glyphs MCP server](https://github.com/thierryc/Glyphs-mcp) exposes guarded
+tools for both contracts. This repository includes the workflow skill at
+[`skills/glyphs-mcp-icon-grid`](../skills/glyphs-mcp-icon-grid/SKILL.md).
 
 Glyphs MCP changes the open document in memory and asks Glyphs to redraw. It does not save the font automatically.
 
@@ -106,6 +112,74 @@ The skill enforces this sequence:
 9. read the scope back and report `saved: false`.
 
 The generic MCP calls below can also be used directly.
+
+## Inspect or change fixed horizontal centering
+
+Read the direct layer policy, its schema state, stored and resolved x, fallback
+state, advance candidate, layer-content candidate, and concurrency fingerprint
+with `get_icon_grid_horizontal_center`:
+
+```json
+{
+  "font_index": 0,
+  "glyph_name": "lightbulb",
+  "layer_id": "LAYER-ID"
+}
+```
+
+The layer-content candidate is the current union midpoint of paths and
+components; the advance candidate is the current `layer.width / 2`. They are
+suggestions only. Once Set stores an x, later artwork, role, selection, and
+advance-width changes do not update it.
+
+To enable the policy, copy the exact `stateFingerprint` returned by that read
+into a dry-run call to `set_icon_grid_horizontal_center`:
+
+```json
+{
+  "font_index": 0,
+  "glyph_name": "lightbulb",
+  "layer_id": "LAYER-ID",
+  "center_x": 521.5,
+  "expected_state_fingerprint": "FINGERPRINT",
+  "dry_run": true,
+  "confirm": false
+}
+```
+
+Schema v1 accepts any finite absolute x coordinate. Apply the identical target,
+coordinate, and fingerprint with `dry_run: false` and `confirm: true`, then read
+again. A stale policy fingerprint is rejected. Artwork changes do not make the
+fingerprint stale. The result reports previewed/applied data, native readback,
+undo registration, redraw status, and `fontSaved: false`.
+
+Reset follows the same preview/apply/readback sequence with
+`reset_icon_grid_horizontal_center`:
+
+```json
+{
+  "font_index": 0,
+  "glyph_name": "lightbulb",
+  "layer_id": "LAYER-ID",
+  "expected_state_fingerprint": "FINGERPRINT",
+  "dry_run": true,
+  "confirm": false
+}
+```
+
+Reset removes only `centerX`; it preserves artwork, path attributes, unrelated
+layer namespaces, and unknown fields in a supported schema. Neither mutation
+saves the font.
+
+For “center the grid on the selected paths,” inspect the selected path entries,
+ignore their roles, union their finite `bounds`, and calculate
+`(minX + maxX) / 2`. Read the IconGrid state for a fresh fingerprint, preview
+that explicit `center_x`, confirm the identical request, and read it back.
+Path roles are never assigned or changed. For layer-content or advance
+centering, pass the corresponding candidate returned by Get.
+
+The Metadata Inspector's Paths view remains limited to semantic role metadata;
+fixed IconGrid position is exposed through the reporter and dedicated tools.
 
 ## Inspect parameters safely
 

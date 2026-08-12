@@ -25,8 +25,8 @@ class BundleTests(unittest.TestCase):
         self.assertEqual(info["CFBundleIdentifier"], "com.thierryc.GlyphsIconGrid")
         self.assertEqual(info["CFBundleName"], "IconGrid")
         self.assertEqual(info["NSPrincipalClass"], "GlyphsIconGridReporter")
-        self.assertEqual(info["CFBundleShortVersionString"], "0.2.0")
-        self.assertEqual(info["CFBundleVersion"], "4")
+        self.assertEqual(info["CFBundleShortVersionString"], "0.3.0")
+        self.assertEqual(info["CFBundleVersion"], "5")
         self.assertEqual(
             info["productPageURL"], "https://thierryc.github.io/GlyphsIconGrid/"
         )
@@ -35,7 +35,7 @@ class BundleTests(unittest.TestCase):
             "r",
             encoding="utf-8",
         ) as handle:
-            self.assertIn('__version__ = "0.2.0"', handle.read())
+            self.assertIn('__version__ = "0.3.0"', handle.read())
 
     def test_all_python_sources_parse(self):
         for directory, _subdirectories, files in os.walk(RESOURCES):
@@ -46,7 +46,7 @@ class BundleTests(unittest.TestCase):
                         ast.parse(handle.read(), filename=path)
 
     def test_core_modules_do_not_import_glyphs_or_appkit(self):
-        for filename in ("config.py", "geometry.py", "runtime.py"):
+        for filename in ("centering.py", "config.py", "geometry.py", "runtime.py"):
             path = os.path.join(RESOURCES, "glyphs_icon_grid", filename)
             with open(path, "r", encoding="utf-8") as handle:
                 source = handle.read()

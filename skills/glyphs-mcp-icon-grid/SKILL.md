@@ -1,6 +1,6 @@
 ---
 name: glyphs-mcp-icon-grid
-description: Configure, simplify, inspect, reset, or troubleshoot GlyphsIconGrid and its weight-matched stem defaults in an open Glyphs font through the local Glyphs MCP server. Use when a user asks to set or explain `IconGrid.*` values, inherit master stems, remove redundant settings, compare font and master overrides, or automate the reporter plug-in without saving the font.
+description: Configure, simplify, inspect, reset, or troubleshoot GlyphsIconGrid, its weight-matched stem defaults, and fixed layer-specific horizontal positioning in an open Glyphs font through the local Glyphs MCP server. Use when a user asks to set or explain `IconGrid.*` values, center the grid on selected paths, layer content, the advance, or an explicit coordinate, remove redundant settings, compare font and master overrides, or automate the reporter plug-in without saving the font.
 ---
 
 # Glyphs MCP Icon Grid
@@ -19,6 +19,13 @@ Configure GlyphsIconGrid through the guarded generic custom-parameter tools in G
 - Never set `columns`, `rows`, or `rings` when a valid `gridSize` is being used. Report existing values as shadowed; remove them only when the user authorizes simplification.
 - Treat width, height, origin, baseline offset, count-based divisions, and ring count as advanced controls. Before previewing one, read [references/parameters.md](references/parameters.md) and explain in one sentence what it changes and when it applies.
 - Do not write all defaults merely to make a configuration “explicit” unless the user specifically requests a fully stored configuration.
+- Treat `com.litsquare.icongrid` as a separately owned layer policy. Never use
+  `com.leetsquare`, an unnamespaced key, or an IconGrid-specific path marker.
+- Store only one finite absolute x coordinate. Paths, components, selection,
+  semantic roles, and later advance-width changes must never recalculate it.
+- In the reporter UI, **Center on Selected Paths**, **Center on Layer Content**,
+  and **Center in Advance Width** each snapshot one coordinate.
+- **Reset Horizontal Center** removes only the policy.
 
 ## Workflow
 
@@ -37,6 +44,37 @@ Configure GlyphsIconGrid through the guarded generic custom-parameter tools in G
 8. Immediately re-run `list_open_fonts` and confirm the target index still has the same `familyName` and `filePath` as the preview. Then apply an authorized preview with the same arguments plus `dry_run=false` and `confirm=true`.
 9. Read back the target scope with `get_custom_parameters` and report the resulting values. State that Glyphs was redrawn and the font was not saved.
 
+## Fixed horizontal centering workflow
+
+Use this workflow when the request mentions selected paths, layer content, the
+advance center, or a horizontal coordinate that differs by layer:
+
+1. Resolve the exact font, glyph, and layer. Call
+   `get_icon_grid_horizontal_center` and retain its `stateFingerprint`.
+2. For “center on selected paths,” inspect the selection with the LitSquare
+   path-role reader because it returns each selected path's bounds. Ignore role
+   values, union the finite bounds, and calculate `(minX + maxX) / 2`.
+3. For “center on layer content” or “center in the advance,” use the matching
+   candidate returned by `get_icon_grid_horizontal_center`.
+4. Preview `set_icon_grid_horizontal_center` with the explicit finite
+   `center_x`, exact fingerprint, `dry_run=true`, and `confirm=false`.
+5. Apply the identical request with `dry_run=false` and `confirm=true` only
+   after authorization. Read back stored and resolved x and report
+   `fontSaved: false`. Do not recalculate after artwork moves.
+6. To disable centering, preview and confirm
+   `reset_icon_grid_horizontal_center` with a fresh fingerprint. Reset removes
+   only the layer policy.
+
+```text
+layer.userData["com.litsquare.icongrid"] = {
+  "schemaVersion": 1,
+  "centerX": {"mode": "coordinate", "x": 521.5}
+}
+```
+
+Reject writes to future schemas. A malformed known-v1 `centerX` may be reset
+without replacing unrelated fields. Never save the font implicitly.
+
 ## Mutation rules
 
 - If the target `.glyphs` file is open in Glyphs, never edit or patch that file on disk. Use Glyphs MCP for authorized changes, or close the document before any filesystem edit.
@@ -48,6 +86,8 @@ Configure GlyphsIconGrid through the guarded generic custom-parameter tools in G
 - Treat inactive target records as a blocker: changing their value does not necessarily enable them. Report the inactive record and ask whether to enable it manually in Glyphs or explicitly delete and recreate it.
 - Keep font-level shared values and master-level exceptions separate. Do not flatten effective values back into both scopes.
 - Preserve unrelated custom parameters and all glyph data.
+- Preserve all artwork, path attributes, and unrelated layer user-data
+  namespaces. No IconGrid tool or reporter command may assign or remove roles.
 - Prefer one batched `changes` object per scope over repeated single-parameter calls.
 - For changes spanning multiple masters, preview every batch first and disclose that confirmed master applies are sequential rather than atomic.
 - Glyphs 3 and Glyphs 4 may both be open. If the client reaches the wrong version, stop that version's MCP server normally: only one server can own shared port `9680`.
@@ -108,3 +148,5 @@ Report:
 - any shadowed or advanced parameters that were preserved;
 - the read-back result;
 - `saved: false` unless the user explicitly requested a later save.
+- for fixed centering, the direct policy/schema state, stored x, resolved x,
+  relevant candidate, fallback state, readback, and `fontSaved: false`.
