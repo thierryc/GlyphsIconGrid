@@ -5,12 +5,12 @@
   <key>CFBundleIdentifier</key>
   <string>com.thierryc.GlyphsIconGrid</string>
   <key>CFBundleShortVersionString</key>
-  <string>0.2.0</string>
+  <string>0.3.0</string>
   <key>CFBundleVersion</key>
-  <string>4</string>
+  <string>5</string>
   <key>productPageURL</key>
   <string>https://thierryc.github.io/GlyphsIconGrid/</string>
   <key>productReleaseNotes</key>
-  <string>Version 0.2.0 centers the complete construction system on each master’s unfiltered Mid Height metric when available, while preserving cap-height fallback centering and explicit baseline-offset overrides.</string>
+  <string>Version 0.3.0 adds fixed per-layer horizontal IconGrid positions captured from selected paths, layer content, the advance center, or an explicit Glyphs MCP coordinate.</string>
 </dict>
 </plist>

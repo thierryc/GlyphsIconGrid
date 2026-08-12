@@ -12,7 +12,7 @@
   <meta property="og:url" content="https://thierryc.github.io/GlyphsIconGrid/">
   <title>GlyphsIconGrid — construction grids for Glyphs</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.2.0-4">
+  <link rel="stylesheet" href="styles.css?v=0.3.0-5">
   <script src="site.js" defer></script>
 </head>
 <body>
@@ -130,6 +130,7 @@
         <article><h3>Normal setup</h3><p>Use each master’s H stem. Set <code>gridSize</code> only for an intentional override.</p></article>
         <article><h3>Optional guides</h3><p>The live area fits the cap height automatically. Store padding only for a custom cell-based inset; cadence, spokes, and keylines already have useful defaults.</p></article>
         <article><h3>Appearance</h3><p>Color and opacity, with a blue default that stays distinct from Glyphs guides.</p></article>
+        <article><h3>Fixed horizontal position</h3><p>Choose <strong>Center on Selected Paths</strong>, <strong>Center on Layer Content</strong>, or <strong>Center in Advance Width</strong>. Each command stores one layer coordinate that stays fixed as the drawing changes.</p></article>
         <article><h3>Automatic placement</h3><p>Use each master's native Mid Height when available. Width, height, columns, rows, rings, origin, and baseline offset remain available for custom canvases.</p></article>
       </div>
       <p class="centered-link"><a href="https://github.com/thierryc/GlyphsIconGrid/blob/main/docs/PARAMETERS.md">Read the plain-language parameter guide →</a></p>
@@ -139,7 +140,7 @@
       <div class="section-heading">
         <p class="eyebrow">Glyphs MCP</p>
         <h2>Inspect and change a font with your local AI client</h2>
-        <p>Start Glyphs MCP with the <strong>Edit</strong> profile, connect to <code>http://127.0.0.1:9680/mcp/</code>, and install this repository’s Icon Grid skill. The skill identifies the font, previews changes, applies only confirmed values, reads them back, and leaves the font unsaved.</p>
+        <p>Start Glyphs MCP with the <strong>Edit</strong> profile, connect to <code>http://127.0.0.1:9680/mcp/</code>, and install this repository’s Icon Grid skill. The skill identifies the font, previews changes, applies only confirmed values, reads them back, and leaves the font unsaved. It can also inspect, set, or reset a fixed per-layer <code>com.litsquare.icongrid</code> coordinate without changing artwork or semantic roles.</p>
         <div class="section-links" aria-label="Glyphs MCP links">
           <a class="button secondary" href="https://ap.cx/tools/glyphs-mcp">Glyphs MCP on AP.cx</a>
           <a class="button secondary" href="https://github.com/thierryc/Glyphs-mcp">GitHub repository</a>
