@@ -1,5 +1,5 @@
 {
-.appVersion = "3879";
+.appVersion = "3531";
 .formatVersion = 3;
 DisplayStrings = (
 "/lightbulb.001"
@@ -67,7 +67,7 @@ stemValues = (
 glyphs = (
 {
 glyphname = lightbulb.001;
-lastChange = "2026-07-27 15:57:57 +0000";
+lastChange = "2026-08-12 11:37:57 +0000";
 layers = (
 {
 layerId = regular;
@@ -268,6 +268,8 @@ nodes = (
 );
 },
 {
+attr = {
+};
 closed = 1;
 nodes = (
 (627,152,l),
