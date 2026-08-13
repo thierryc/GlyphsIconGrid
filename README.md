@@ -29,10 +29,15 @@ Visit the [GlyphsIconGrid website](https://thierryc.github.io/GlyphsIconGrid/) f
 
 ## Install
 
-1. Download a ZIP from [Releases](https://github.com/thierryc/GlyphsIconGrid/releases) and extract it.
-2. Double-click `IconGrid.glyphsReporter`, or move it into the plug-in folder for the Glyphs version you use.
+1. In Glyphs, choose **Window → Plugin Manager**.
+2. Search for **GlyphsIconGrid** and click **Install**.
 3. Restart Glyphs.
 4. Open a glyph in Edit view and choose **View → Show Icon Grid**.
+
+For a manual installation, download and extract a ZIP from
+[Releases](https://github.com/thierryc/GlyphsIconGrid/releases), then
+double-click `IconGrid.glyphsReporter` or move it into the plug-in folder for
+the Glyphs version you use. Restart Glyphs after installing.
 
 The source bundle is validated for Glyphs 3.5 and Glyphs 4. See the [release test checklist](docs/RELEASE_TESTS.md) for the exact automated and live checks.
 
